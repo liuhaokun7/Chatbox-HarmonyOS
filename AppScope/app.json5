@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "dev.local.chatboxmobile",
+    "vendor": "chatboxce",
+    "versionCode": 4,
+    "versionName": "1.25.0",
+    "icon": "$media:appicon",
+    "label": "$string:title"
+  }
+}

@@ -1,0 +1,170 @@
+diff --git a/src/renderer/index.html b/src/renderer/index.html
+index eac6e1e..76694f3 100644
+--- a/src/renderer/index.html
++++ b/src/renderer/index.html
+@@ -33,15 +33,8 @@
+       }
+     </script>
+     <!-- Google tag (gtag.js) -->
+-    <script
+-      async
+-      src="https://www.googletagmanager.com/gtag/js?id=G-B365F44W6E"
+-    ></script>
+-    <script
+-      defer
+-      data-domain="app.chatboxai.app"
+-      src="https://plausible.midway.run/js/script.local.hash.manual.js"
+-    ></script>
++    
++    
+     <script>
+       window.plausible =
+         window.plausible ||
+@@ -292,3 +285,4 @@
+     <script type="module" src="./index.tsx"></script>
+   </body>
+ </html>
++
+diff --git a/src/renderer/index.tsx b/src/renderer/index.tsx
+index 2211c6f..92d9de5 100644
+--- a/src/renderer/index.tsx
++++ b/src/renderer/index.tsx
+@@ -1,3 +1,4 @@
++import './native/harmony-fetch'
+ // Polyfills first: ES modules evaluate in import order, so this runs before any
+ // other module (and before anything that can start a request).
+ import './setup/load_polyfill'
+@@ -45,7 +46,7 @@ import './setup/protect'
+ // 引入移动端安全区域代码，主要为了解决异形屏幕的问题
+ 
+ if (CHATBOX_BUILD_TARGET === 'mobile_app') {
+-  void import('./setup/mobile_safe_area')
++  document.documentElement.dataset.os = 'harmonyos'
+ }
+ 
+ // ==========渲染节点==============
+@@ -94,7 +95,7 @@ const tid = setTimeout(() => {
+     </StrictMode>
+   )
+   if (platform.type === 'mobile') {
+-    void SplashScreen.hide()
++    void 0
+   }
+ }, 1000)
+ 
+@@ -149,7 +150,7 @@ void runRendererStartup({
+     clearTimeout(tid)
+ 
+     if (platform.type === 'mobile') {
+-      void SplashScreen.hide()
++      void 0
+     }
+     const el = document.querySelector('.splash-screen')
+     if (el) {
+@@ -175,3 +176,4 @@ void runRendererStartup({
+ // to log results (for example: reportWebVitals(console.log))
+ // or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
+ reportWebVitals()
++
+diff --git a/src/renderer/native/stream-http.ts b/src/renderer/native/stream-http.ts
+index d4fe11e..f44d35a 100644
+--- a/src/renderer/native/stream-http.ts
++++ b/src/renderer/native/stream-http.ts
+@@ -1,4 +1,5 @@
+-import { type StartStreamOptions, StreamHttp } from 'capacitor-stream-http'
++import type { StartStreamOptions } from 'capacitor-stream-http'
++import { StreamHttp } from './harmony-http'
+ 
+ export type { StartStreamOptions } from 'capacitor-stream-http'
+ export { StreamHttp }
+diff --git a/src/renderer/platform/index.ts b/src/renderer/platform/index.ts
+index 5424158..edb88e3 100644
+--- a/src/renderer/platform/index.ts
++++ b/src/renderer/platform/index.ts
+@@ -26,7 +26,12 @@ function createPlatform(): Platform {
+     return new TestPlatform()
+   }
+   if (CHATBOX_BUILD_TARGET === 'mobile_app') {
+-    return new MobilePlatform()
++    const p = new WebPlatform()
++    p.type = 'mobile'
++    p.openLink = async (url) => { if (/^https:\/\//i.test(url)) location.assign(url) }
++    p.getVersion = async () => '1.25.0'
++    p.getPlatform = async () => 'harmonyos'
++    return p
+   } else if (typeof window !== 'undefined' && window.electronAPI) {
+     return new DesktopPlatform(window.electronAPI)
+   } else {
+@@ -35,3 +40,4 @@ function createPlatform(): Platform {
+ }
+ 
+ export default initPlatform()
++
+diff --git a/src/renderer/platform/storages.ts b/src/renderer/platform/storages.ts
+index 1b90ab2..d00d379 100644
+--- a/src/renderer/platform/storages.ts
++++ b/src/renderer/platform/storages.ts
+@@ -774,7 +774,8 @@ export function getOldVersionStorages(host: Pick<Platform, 'isDesktopLike' | 'ty
+   if (host.isDesktopLike) {
+     return [new DesktopFileStorage()]
+   } else if (host.type === 'mobile') {
+-    return [new IndexedDBStorage(), new MobileSQLiteStorage(), new LocalStorage()]
++    return [new LocalStorage()]
+   }
+   return [new LocalStorage()]
+ }
++
+diff --git a/src/renderer/stores/sessionHelpers.ts b/src/renderer/stores/sessionHelpers.ts
+index e28e327..53e8687 100644
+--- a/src/renderer/stores/sessionHelpers.ts
++++ b/src/renderer/stores/sessionHelpers.ts
+@@ -546,7 +546,7 @@ async function parseFileWithDeepSeek(file: File): Promise<ParsedAttachmentConten
+ 
+ function createPickedAssetAdapter(): BrowserAttachmentAdapter {
+   if (platform.type === 'mobile') {
+-    return new CapacitorAttachmentAdapter()
++    return new BrowserAttachmentAdapter()
+   }
+   if (platform.isDesktopLike && typeof platform.getLocalFilePath === 'function') {
+     return new DesktopAttachmentAdapter((file) => platform.getLocalFilePath(file))
+@@ -919,3 +919,4 @@ export async function searchSessions(searchInput: string, options: SessionSearch
+       ),
+   })
+ }
++
+diff --git a/src/renderer/utils/mobile-request.ts b/src/renderer/utils/mobile-request.ts
+index 8de2ccb..7119c5c 100644
+--- a/src/renderer/utils/mobile-request.ts
++++ b/src/renderer/utils/mobile-request.ts
+@@ -39,11 +39,11 @@ async function handleDefaultMobileRequest(
+   headers.forEach((value, key) => {
+     headerObj[key] = value
+   })
+-  const isStreaming = body && typeof body === 'string' && JSON.parse(body).stream === true
++  const isStreaming = !body || typeof body === 'string'
+ 
+   if (isStreaming) {
+     const response = await createNativeResponse(
+-      { url, method, headers: { ...headerObj, Accept: 'text/event-stream' }, body: body as string },
++      { url, method, headers: headerObj, body: body as string },
+       { signal }
+     )
+     if (!response.ok) {
+diff --git a/src/renderer/utils/request.ts b/src/renderer/utils/request.ts
+index ddc4f1b..d59413f 100644
+--- a/src/renderer/utils/request.ts
++++ b/src/renderer/utils/request.ts
+@@ -69,7 +69,7 @@ async function doRequest(url: string, options: RequestOptions): Promise<Response
+ 
+   const makeRequest = async () => {
+     let res: Response
+-    if (platform.type === 'mobile' && (useProxy || nativeBackgroundStream)) {
++    if (platform.type === 'mobile' && (useProxy || nativeBackgroundStream || typeof body === 'string' || method === 'GET')) {
+       res = await handleMobileRequest(requestUrl, method, headers, body, signal)
+     } else if (platform.type === 'desktop' && useProxy && !isLocalHost(url)) {
+       res = await desktopDirectRequestFromWindow(requestUrl, method, headers, body, signal)
+@@ -107,3 +107,4 @@ export const apiRequest = {
+     return doRequest(url, { ...options, method: 'GET', headers })
+   },
+ }
++

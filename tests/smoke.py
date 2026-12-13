@@ -1,0 +1,93 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import mimetypes, urllib.parse, sys
+base=Path('entry/src/main/resources/rawfile').resolve()
+with sync_playwright() as pw:
+ b=pw.chromium.launch(headless=True)
+ p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,locale='zh-CN',device_scale_factor=1)
+ def route(r):
+  u=urllib.parse.urlsplit(r.request.url)
+  if u.hostname!='chatbox.invalid':return r.abort()
+  f=(base/(u.path.lstrip('/') or 'index.html')).resolve()
+  if f.is_relative_to(base) and f.is_file():
+   return r.fulfill(path=str(f),content_type={'.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8'}.get(f.suffix,mimetypes.guess_type(str(f))[0] or 'application/octet-stream'))
+  print('missing',u.path[:120]); r.fulfill(status=404,body='')
+ p.route('**/*',route)
+ p.on('pageerror',lambda e:print('error',str(e)[:250]))
+ p.on('console',lambda x:print(x.text[:160]) if x.type=='error' or x.text.startswith('MOCK') else None)
+ p.add_init_script("""window.HarmonyHTTP={cancel(){},start(raw){
+ const {url,id,body}=JSON.parse(raw); console.log('MOCK '+new URL(url).pathname);
+ const event=(type,data={})=>window.onHarmonyEvent(type,{id,...data});
+ setTimeout(()=>{
+ if(new URL(url).hostname!=='api.deepseek.com'){event('error',{error:'offline mock'});return}
+ const sse=body&&JSON.parse(body).stream;
+ event('response',{status:200,headers:{'content-type':sse?'text/event-stream':'application/json'}});
+ const result=url.endsWith('/models')?{data:[{id:'deepseek-v4-flash'}]}:{id:'test',object:'chat.completion',created:1234,model:'deepseek-v4-flash',choices:[{index:0,message:{role:'assistant',content:'Test OK'},finish_reason:'stop'}]};
+ event('chunk',{chunk:sse?'data: '+JSON.stringify({id:'test',model:result.model,created:1234,choices:[{index:0,delta:{role:'assistant',content:'Test OK'},finish_reason:'stop'}]})+'\\n\\ndata: [DONE]\\n\\n':JSON.stringify(result)});event('end')},100);return true}}""")
+ p.goto('https://chatbox.invalid/index.html')
+ p.wait_for_timeout(2100)
+ def snap(name):
+  print(name,p.locator('body').inner_text()[:320])
+  p.screenshot(path=name+'.png')
+ snap('start')
+ p.get_by_text('跳过引导',exact=True).click(timeout=4000)
+ p.wait_for_timeout(1200)
+ snap('home')
+ p.touchscreen.tap(25,24)
+ p.wait_for_timeout(600)
+ snap('drawer')
+ p.touchscreen.tap(61,812)
+ p.wait_for_timeout(800)
+ snap('settings')
+ print(p.locator('body').inner_text()[-450:])
+ p.touchscreen.tap(100,252)
+ p.wait_for_timeout(450)
+ snap('providers')
+ print(p.locator('body').inner_text()[-400:])
+ p.touchscreen.tap(90,304)
+ p.wait_for_timeout(600)
+ snap('service')
+ print(p.locator('input').evaluate_all("els=>els.map(el=>el.placeholder)"))
+ p.locator('input').first.fill('test-only')
+ p.touchscreen.tap(329,212)
+ p.wait_for_timeout(550)
+ snap('check')
+ print(p.locator('body').inner_text()[-250:])
+ p.get_by_text('DeepSeek Flash',exact=True).last.click(timeout=2000)
+ p.wait_for_timeout(1600)
+ snap('tested')
+ print(p.locator('body').inner_text()[-210:])
+ assert '连接成功' in p.locator('body').inner_text()
+ p.get_by_text("确认",exact=True).last.click(timeout=2500)
+ for i in range(3):
+  p.wait_for_timeout(410)
+  p.touchscreen.tap(27,24)
+ p.wait_for_timeout(500)
+ snap("after")
+ p.touchscreen.tap(26,24)
+ p.wait_for_timeout(500)
+ p.touchscreen.tap(80,760)
+ p.wait_for_timeout(700)
+ if p.get_by_text("点击此处开始新对话",exact=True).is_visible():
+  p.get_by_text("点击此处开始新对话",exact=True).first.click(timeout=2500)
+ p.wait_for_timeout(900)
+ snap('newchat')
+ print(p.locator('textarea,[contenteditable=true]').evaluate_all("els=>els.map(el=>[el.tagName,el.placeholder,el.clientWidth])"))
+ p.touchscreen.tap(331,778)
+ p.wait_for_timeout(600)
+ snap('selector')
+ p.touchscreen.tap(80,762)
+ p.wait_for_timeout(500)
+ p.touchscreen.tap(76,740)
+ p.keyboard.insert_text('你好，测试对话')
+ p.wait_for_timeout(350)
+ p.touchscreen.tap(346,738)
+ p.wait_for_timeout(2200)
+ snap('reply')
+ assert 'Test OK' in p.locator('body').inner_text()
+ p.reload()
+ p.wait_for_timeout(3200)
+ snap('restored')
+ assert 'Test OK' in p.locator('body').inner_text()
+ print('PASS: configured provider, mock chat, persisted reply')
+ b.close()
