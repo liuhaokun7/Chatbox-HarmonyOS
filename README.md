@@ -2,11 +2,21 @@
 
 [![HarmonyOS](https://img.shields.io/badge/HarmonyOS-API_24-2563eb)](#开发环境) [![License](https://img.shields.io/badge/license-GPLv3-16845b)](LICENSE)
 
-**非官方社区移植 · 源码体验版**　基于 [Chatbox CE 1.25.0](https://github.com/chatboxai/chatbox/tree/1120dbe63fce3928f7ec0dd59430cd4269f1b2b9)，在鸿蒙手机上直接运行，无需卓易通。
+**非官方社区移植 · 社区体验版**　基于 [Chatbox CE 1.25.0](https://github.com/chatboxai/chatbox/tree/1120dbe63fce3928f7ec0dd59430cd4269f1b2b9)，在鸿蒙手机上直接运行，无需卓易通。
 
 应用使用 ArkTS 和 ArkWeb 在本地加载 Chatbox 移动端界面，并通过 NetworkKit 处理模型请求。你可以使用自己的 API Key，选择已有服务或添加自定义 HTTPS 接口。界面随应用打包，模型推理仍需连接你选择的服务。
 
-> **安装前请看**　本仓库只发布源码。你需要电脑、DevEco Studio 和自己的调试签名。GitHub 下载的源码 ZIP 无法直接在手机上安装。请保留原应用和独立备份，确认数据迁移成功后再考虑卸载。
+## [下载体验版](https://github.com/liuhaokun7/Chatbox-HarmonyOS/releases/latest)
+
+**[下载 DevEco 工程 ZIP](https://github.com/liuhaokun7/Chatbox-HarmonyOS/releases/latest/download/Chatbox-HarmonyOS-DevEco.zip)**　·　[下载未签名 HAP](https://github.com/liuhaokun7/Chatbox-HarmonyOS/releases/latest/download/Chatbox-HarmonyOS-unsigned.hap)
+
+第一次体验请选 **DevEco 工程 ZIP**。界面已编译好，无需 Git、Node.js 或 pnpm。电脑安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 和 HarmonyOS SDK 6.1.1（API 24）后，按以下步骤操作。
+
+1. 解压 ZIP，用 DevEco Studio 打开包含 `build-profile.json5` 的 **Chatbox-HarmonyOS** 文件夹。
+2. 手机开启 USB 调试，连接自己的电脑并确认授权。在 **文件 → 项目结构 → 项目 → 签名配置** 选择 **default**，勾选 **自动生成签名文件**，登录自己的开发者账号后点击 **应用 → 确定**。[华为签名指南](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/ide-hmos-signing/)
+3. 选择 **entry** 和已连接的手机，点击 **▶ Run**。打开应用后，可在 **设置 → 模型提供方** 中配置自带的 API Key。
+
+> **只有手机？** 当前没有免电脑的安装渠道。HAP 需要自行签名，适合已有签名工具的用户。GitHub 自动附带的 Source code 压缩包需要从源码构建。请保留原应用和独立备份，确认迁移成功后再考虑卸载。
 
 ## 当前体验
 
